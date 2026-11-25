@@ -1,0 +1,230 @@
+{
+  "Actions": [
+    {
+      "Icon": "images/action-scene.png",
+      "Name": "Scene",
+      "States": [
+        {
+          "Image": "images/default-scene.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Switch to an OBS scene. Lights up when that scene is live.",
+      "UUID": "com.juanpena.obscontrol.scene",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-audio.png",
+      "Name": "Audio Mute",
+      "States": [
+        {
+          "Image": "images/default-audio.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Mute / unmute an OBS audio input. Lights up while it is live.",
+      "UUID": "com.juanpena.obscontrol.audio",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-stream.png",
+      "Name": "Stream",
+      "States": [
+        {
+          "Image": "images/default-stream.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Start / stop streaming. Lights up while live.",
+      "UUID": "com.juanpena.obscontrol.stream",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-record.png",
+      "Name": "Record",
+      "States": [
+        {
+          "Image": "images/default-record.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Start / stop recording. Lights up while recording.",
+      "UUID": "com.juanpena.obscontrol.record",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-recordpause.png",
+      "Name": "Record Pause",
+      "States": [
+        {
+          "Image": "images/default-recordpause.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Pause / resume the recording. Lights up while paused.",
+      "UUID": "com.juanpena.obscontrol.recordpause",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-virtualcam.png",
+      "Name": "Virtual Camera",
+      "States": [
+        {
+          "Image": "images/default-virtualcam.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Start / stop the virtual camera. Lights up while running.",
+      "UUID": "com.juanpena.obscontrol.virtualcam",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-refreshbrowser.png",
+      "Name": "Refresh Browser",
+      "States": [
+        {
+          "Image": "images/default-refreshbrowser.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Reload a browser source, cache and all.",
+      "UUID": "com.juanpena.obscontrol.refreshbrowser",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-relaystatus.png",
+      "Name": "Relay Status",
+      "States": [
+        {
+          "Image": "images/default-relaystatus.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "CTD Relay's multistream: live or not, run time, total viewers, anything down.",
+      "UUID": "com.juanpena.obscontrol.relaystatus",
+      "PropertyInspectorPath": "pi/index.html"
+    },
+    {
+      "Icon": "images/action-relaydest.png",
+      "Name": "Relay Destination",
+      "States": [
+        {
+          "Image": "images/default-relaydest.png",
+          "TitleAlignment": "bottom",
+          "FontFamily": "Arial",
+          "TitleColor": "#f2fbff",
+          "FontSize": "9"
+        }
+      ],
+      "Controllers": [
+        "Keypad",
+        "Information"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "Tooltip": "One platform CTD Relay pushes to: live, down, or idle, with its viewers. Press to open it.",
+      "UUID": "com.juanpena.obscontrol.relaydest",
+      "PropertyInspectorPath": "pi/index.html"
+    }
+  ],
+  "PUUID": "OBSControl",
+  "SDKVersion": 2,
+  "Author": "CineTech Digital",
+  "Name": "CTD OBS Control",
+  "Icon": "images/plugin.png",
+  "CodePath": "plugin/index.html",
+  "Description": "Your whole OBS rig, plus CTD Relay, on the deck. Scenes and audio from live dropdowns, your own icons with an -on- variant while live, stream and record timers, and every Relay destination at a glance. Icon choices are stored by the plugin, so they are never wiped.",
+  "Category": "CTD",
+  "CategoryIcon": "images/category.png",
+  "DefaultWindowSize": [
+    500,
+    720
+  ],
+  "Version": "1.2.0",
+  "URL": "https://github.com/juanpena/StreamDock-OBS",
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.15"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "2.9"
+  }
+}

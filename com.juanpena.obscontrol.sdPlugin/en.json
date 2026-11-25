@@ -1,0 +1,5 @@
+{
+  "Name": "CTD OBS Control",
+  "Description": "Your whole OBS rig, plus CTD Relay, on the deck. Scenes and audio from live dropdowns, your own icons with an -on- variant while live, stream and record timers, and every Relay destination at a glance. Icon choices are stored by the plugin, so they are never wiped.",
+  "Localization": {}
+}
