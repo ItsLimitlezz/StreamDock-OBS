@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>CTD OBS Control</title>
+  <link rel="stylesheet" href="../fonts/ctd-fonts.css" />
+  <link rel="stylesheet" href="index.css" />
+</head>
+<body class="ctd-root">
+
+  <header class="masthead">
+    <img class="wordmark" src="../images/ctd-wordmark.svg" alt="CTD" />
+    <p class="ctd-eyebrow" id="actionName">OBS Control</p>
+  </header>
+
+  <div class="links">
+    <p class="ctd-status" id="obsStatus">OBS · connecting</p>
+    <p class="ctd-status" id="relayStatus" hidden>Relay · not linked</p>
+  </div>
+  <p class="note" id="statusNote" hidden></p>
+
+  <!-- What the key acts on -->
+  <section class="block" data-for="scene">
+    <p class="ctd-eyebrow numbered">Scene</p>
+    <div class="ctd-field">
+      <label for="sceneSelect">Switch to</label>
+      <select id="sceneSelect"><option value="">Pick a scene</option></select>
+    </div>
+  </section>
+
+  <section class="block" data-for="audio">
+    <p class="ctd-eyebrow numbered">Audio</p>
+    <div class="ctd-field">
+      <label for="inputSelect">Input to mute</label>
+      <select id="inputSelect"><option value="">Pick an input</option></select>
+    </div>
+  </section>
+
+  <section class="block" data-for="browser">
+    <p class="ctd-eyebrow numbered">Browser source</p>
+    <div class="ctd-field">
+      <label for="browserSelect">Reload</label>
+      <select id="browserSelect"><option value="">Pick a source</option></select>
+    </div>
+  </section>
+
+  <section class="block" data-for="relaydest">
+    <p class="ctd-eyebrow numbered">Destination</p>
+    <div class="ctd-field">
+      <label for="destSelect">Platform</label>
+      <select id="destSelect"><option value="">Pick a destination</option></select>
+    </div>
+    <p class="hint">Live, down or idle, as CTD Relay sees it. Press the key to open the stream.</p>
+  </section>
+
+  <section class="block" data-for="relaystatus">
+    <p class="ctd-eyebrow numbered">Readout</p>
+    <div class="chips" role="radiogroup" aria-label="What the key shows">
+      <button class="ctd-chip" data-mode="status" role="radio">Status · run time</button>
+      <button class="ctd-chip" data-mode="viewers" role="radio">Viewers</button>
+    </div>
+    <p class="hint">Anything down shows as a white band across the bottom of the key.</p>
+  </section>
+
+  <!-- Artwork -->
+  <section class="block" data-for="icon">
+    <p class="ctd-eyebrow numbered">Icon</p>
+    <div class="icon-grid" id="iconGrid"></div>
+    <p class="hint" id="iconHint">The <b>-on-</b> version shows while it's live.</p>
+  </section>
+
+  <section class="block" data-for="keyoptions">
+    <p class="ctd-eyebrow numbered">Key</p>
+    <label class="check" data-for="timer">
+      <input type="checkbox" id="showTimer" />
+      <span>Show elapsed time <em>Counts up while live. The key stops animating.</em></span>
+    </label>
+    <div class="sub" data-for="timersource">
+      <p class="micro">Clock starts when</p>
+      <div class="chips" role="radiogroup" aria-label="Clock starts when">
+        <button class="ctd-chip" data-source="obs" role="radio">OBS goes live</button>
+        <button class="ctd-chip" data-source="relay" role="radio">Relay goes live</button>
+      </div>
+      <p class="hint" id="timerSourceHint"></p>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="showLabel" />
+      <span>Show the name <em>Turns off animation for this key.</em></span>
+    </label>
+  </section>
+
+  <!-- Shared connections -->
+  <details class="block panel" id="obsPanel">
+    <summary class="ctd-eyebrow numbered">OBS connection</summary>
+    <p class="hint">Shared by every key. In OBS: Tools → WebSocket Server Settings.</p>
+    <div class="row">
+      <div class="ctd-field grow">
+        <label for="host">Host</label>
+        <input type="text" id="host" placeholder="127.0.0.1" />
+      </div>
+      <div class="ctd-field port">
+        <label for="port">Port</label>
+        <input type="text" id="port" placeholder="4455" />
+      </div>
+    </div>
+    <div class="ctd-field">
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="Server password" />
+    </div>
+    <label class="check">
+      <input type="checkbox" id="animate" checked />
+      <span>Animated icons <em>Turn off if keys come up blank.</em></span>
+    </label>
+    <button class="ctd-btn ctd-btn--outline" id="reconnect">Reconnect →</button>
+  </details>
+
+  <details class="block panel" id="relayPanel">
+    <summary class="ctd-eyebrow numbered">CTD Relay</summary>
+    <p class="hint">Your multistream: every platform's state and viewers. Shared by every key.</p>
+
+    <div class="ctd-field">
+      <label for="relayApi">Relay address</label>
+      <input type="text" id="relayApi" placeholder="192.168.1.20:30080" />
+    </div>
+
+    <!-- not linked -->
+    <div id="relayUnlinked">
+      <button class="ctd-btn ctd-btn--primary" id="relayPair">Connect to CTD Relay →</button>
+      <details class="manual">
+        <summary>Paste a token instead</summary>
+        <div class="ctd-field">
+          <label for="relayToken">API token</label>
+          <input type="password" id="relayToken" placeholder="ctd_pat_…" />
+        </div>
+        <button class="ctd-btn ctd-btn--outline" id="relaySaveToken">Use token →</button>
+      </details>
+    </div>
+
+    <!-- pairing -->
+    <div id="relayPairing" hidden>
+      <p class="micro">Approve this code in CTD Relay · Settings → API</p>
+      <p class="pair-code" id="pairCode">———</p>
+      <div class="row">
+        <button class="ctd-btn ctd-btn--outline" id="relayOpenApprove">Open Relay →</button>
+        <button class="ctd-btn ctd-btn--outline" id="relayCancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- linked -->
+    <div id="relayLinked" hidden>
+      <div class="ctd-field">
+        <label for="relayProfile">Profile</label>
+        <select id="relayProfile"><option value="">Default profile</option></select>
+      </div>
+      <button class="ctd-btn ctd-btn--outline" id="relayDisconnect">Disconnect</button>
+    </div>
+  </details>
+
+  <script src="../icons/icons-index.js"></script>
+  <script src="../plugin/draw.js"></script>
+  <script src="index.js"></script>
+</body>
+</html>
