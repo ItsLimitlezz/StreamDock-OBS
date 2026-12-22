@@ -1,0 +1,117 @@
+name: Build
+
+# Every push and PR: test, build both installers, install each one on a clean
+# machine. On main, a version in manifest.json that has no release yet gets one.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PLUGIN: com.juanpena.obscontrol.sdPlugin
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node test/test-obs.mjs
+      - run: node test/test-relay.mjs
+      - id: version
+        run: echo "version=$(packaging/version.sh)" | tee -a "$GITHUB_OUTPUT"
+      - name: Zip the plugin for installing by hand
+        run: |
+          mkdir dist
+          zip -qr "dist/CTD-OBS-Control-${{ steps.version.outputs.version }}.zip" "$PLUGIN"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/macos/build.sh
+      - name: Install it over an old copy and compare
+        run: |
+          plugins="$HOME/Library/Application Support/HotSpot/StreamDock/plugins"
+          mkdir -p "$plugins/$PLUGIN"
+          touch "$plugins/$PLUGIN/left-over"
+          installer -pkg dist/*.pkg -target CurrentUserHomeDirectory
+          diff -r "$PLUGIN" "$plugins/$PLUGIN"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc /Qp "/DVersion=${{ needs.test.outputs.version }}" packaging\windows\installer.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install it over an old copy and compare
+        run: |
+          $target = "$env:APPDATA\HotSpot\StreamDock\plugins\$env:PLUGIN"
+          New-Item -ItemType Directory -Force $target | Out-Null
+          New-Item "$target\left-over" | Out-Null
+          $setup = (Get-Item dist\*.exe).FullName
+          $run = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($run.ExitCode) { throw "installer exited with $($run.ExitCode)" }
+          git diff --no-index --stat $env:PLUGIN $target
+          if ($LASTEXITCODE) { throw "installed files differ" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [test, macos, windows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish, unless this version is already out
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already released. Raise Version in manifest.json to publish a new one."
+            exit 0
+          fi
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "CTD OBS Control ${TAG#v}" --generate-notes

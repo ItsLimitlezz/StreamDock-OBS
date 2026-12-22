@@ -8,7 +8,7 @@
  * never drop each other's half.
  */
 
-/* global ICON_INDEX, renderFallback */
+/* global ICON_INDEX, hasGlyph, renderKey */
 
 const A = {
   scene: "com.juanpena.obscontrol.scene",
@@ -48,19 +48,20 @@ let settings = {
 };
 let connection = { host: "127.0.0.1", port: 4455, password: "" };
 let animate = true;
+let iconStyle = "ctd";
 let relayState = null;
 let gotPluginState = false;
 
 const iconIndex = typeof ICON_INDEX !== "undefined" ? ICON_INDEX : [];
 
-// Drawn on the fly for the glyphs that have no artwork yet.
+// Always offered, whatever artwork is in the pack.
 const FALLBACK_ICONS = [
-  { id: "fallback:mic", label: "Mic", shape: "mic" },
-  { id: "fallback:speaker", label: "Desktop audio", shape: "speaker" },
-  { id: "fallback:speakerQuiet", label: "Audio plain", shape: "speakerQuiet" },
-  { id: "fallback:scene", label: "Scene", shape: "scene" },
-  { id: "fallback:tower", label: "Stream", shape: "tower" },
-  { id: "fallback:record", label: "Record", shape: "record" }
+  { id: "fallback:mic", label: "Mic" },
+  { id: "fallback:speaker", label: "Desktop audio" },
+  { id: "fallback:speakerQuiet", label: "Audio plain" },
+  { id: "fallback:scene", label: "Scene" },
+  { id: "fallback:tower", label: "Stream" },
+  { id: "fallback:record", label: "Record" }
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -77,6 +78,8 @@ const els = {
   destSelect: $("destSelect"),
   modeChips: document.querySelectorAll("[data-mode]"),
   sourceChips: document.querySelectorAll("[data-source]"),
+  styleChips: document.querySelectorAll("[data-style]"),
+  animateCheck: $("animateCheck"),
   timerSourceHint: $("timerSourceHint"),
   iconGrid: $("iconGrid"),
   iconHint: $("iconHint"),
@@ -189,6 +192,10 @@ function applyPluginState(state) {
     animate = state.animate;
     els.animate.checked = animate;
   }
+  if (state.iconStyle && state.iconStyle !== iconStyle) {
+    iconStyle = state.iconStyle;
+    updateIconStyle();
+  }
 
   setObsStatus(state.connected, state.error);
   fillSelect(els.sceneSelect, state.scenes || [], settings.sceneName, "Pick a scene");
@@ -200,10 +207,9 @@ function applyPluginState(state) {
 
 function setObsStatus(connected, error) {
   const usesObs = !RELAY_ACTIONS.includes(actionUUID);
-  els.obsStatus.className = `ctd-status ${connected ? "ctd-status--available" : "ctd-status--muted"}`;
-  els.obsStatus.textContent = connected
-    ? `OBS · ${connection.host}:${connection.port}`
-    : "OBS · no link";
+  els.obsStatus.className = `ctd-status ${connected ? "ctd-status--ok" : "ctd-status--down"}`;
+  els.obsStatus.textContent = connected ? "OBS connected" : "OBS offline";
+  els.obsStatus.title = `${connection.host}:${connection.port}`;
 
   if (usesObs) {
     showNote(connected ? "" : (error || "OBS isn't answering. Check the connection below."));
@@ -224,22 +230,22 @@ function applyRelayState(r) {
   els.relayUnlinked.hidden = linked || pairing;
   els.relayPairing.hidden = !pairing;
   els.relayLinked.hidden = !linked || pairing;
-  els.pairCode.textContent = pairing ? r.pairing.code : "———";
+  els.pairCode.textContent = pairing ? r.pairing.code : "–";
   els.relayOpenApprove.hidden = !(pairing && r.pairing.approveUrl);
 
   // Status line: shown once Relay is set up, or always on a Relay key.
   const isRelayKey = RELAY_ACTIONS.includes(actionUUID);
   els.relayStatus.hidden = !(isRelayKey || r.hasToken);
   if (!r.hasToken) {
-    els.relayStatus.className = "ctd-status ctd-status--muted";
-    els.relayStatus.textContent = "Relay · not linked";
+    els.relayStatus.className = "ctd-status";
+    els.relayStatus.textContent = "Relay not linked";
   } else if (r.reachable) {
     const live = r.status === "live";
-    els.relayStatus.className = `ctd-status ${live ? "ctd-status--live" : "ctd-status--available"}`;
-    els.relayStatus.textContent = `Relay · ${live ? "live" : (r.status || "offline")}`;
+    els.relayStatus.className = `ctd-status ${live ? "ctd-status--live" : "ctd-status--ok"}`;
+    els.relayStatus.textContent = live ? "Relay live" : `Relay connected, ${r.status && r.status !== "offline" ? r.status : "not live"}`;
   } else {
-    els.relayStatus.className = "ctd-status ctd-status--muted";
-    els.relayStatus.textContent = r.revoked ? "Relay · token removed" : "Relay · no link";
+    els.relayStatus.className = "ctd-status ctd-status--down";
+    els.relayStatus.textContent = r.revoked ? "Relay token removed" : "Relay offline";
   }
 
   if (isRelayKey) {
@@ -268,7 +274,7 @@ function showNote(text) {
 function fillSelect(select, values, selected, placeholder) {
   const options = [`<option value="">${escapeHtml(placeholder)}</option>`];
   if (selected && !values.includes(selected)) {
-    options.push(`<option value="${escapeHtml(selected)}">${escapeHtml(selected)} · not in OBS</option>`);
+    options.push(`<option value="${escapeHtml(selected)}">${escapeHtml(selected)}, not in OBS</option>`);
   }
   for (const value of values) {
     options.push(`<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`);
@@ -292,11 +298,11 @@ function fillDestinations(destinations) {
   const options = ['<option value="">Pick a destination</option>'];
   const known = destinations.some((d) => d.id === settings.destinationId);
   if (settings.destinationId && !known && settings.destinationName) {
-    options.push(`<option value="${escapeHtml(settings.destinationId)}">${escapeHtml(settings.destinationName)} · not in Relay</option>`);
+    options.push(`<option value="${escapeHtml(settings.destinationId)}">${escapeHtml(settings.destinationName)}, not in Relay</option>`);
   }
   for (const d of destinations) {
     const platform = d.platform && d.platform.toLowerCase() !== d.name.toLowerCase()
-      ? ` · ${d.platform}` : "";
+      ? ` (${d.platform})` : "";
     options.push(`<option value="${escapeHtml(d.id)}">${escapeHtml(d.name + platform)}</option>`);
   }
   els.destSelect.innerHTML = options.join("");
@@ -310,17 +316,36 @@ function escapeHtml(s) {
 
 // ---------- UI ----------
 
-const HINTS = {
-  [A.audio]: "The <b>-on-</b> version shows while the input is <b>unmuted</b>.",
-  [A.recordpause]: "The <b>-on-</b> version shows while the recording is <b>paused</b>.",
-  [A.refreshbrowser]: "This key has no live state, so it always shows the idle version."
-};
+/** What the picture does while the key is live, in the style that's showing. */
+function iconHint() {
+  if (actionUUID === A.refreshbrowser) return "This key has no live state, so its icon never changes.";
+  const when = {
+    [A.audio]: "the input is <b>unmuted</b>",
+    [A.recordpause]: "the recording is <b>paused</b>",
+    [A.record]: "it's <b>recording</b>",
+    [A.scene]: "the scene is <b>on program</b>"
+  }[actionUUID] || "it's <b>live</b>";
+  return iconStyle === "art"
+    ? `The <b>-on-</b> version shows while ${when}. A name or a clock stops the animation.`
+    : `The key fills with solid colour while ${when}.`;
+}
+
+function updateIconStyle() {
+  for (const chip of els.styleChips) {
+    const on = chip.dataset.style === iconStyle;
+    chip.classList.toggle("ctd-chip--active", on);
+    chip.setAttribute("aria-checked", on ? "true" : "false");
+  }
+  els.animateCheck.hidden = iconStyle !== "art";
+  els.iconHint.innerHTML = `${iconHint()} The style applies to every key.`;
+  if (!RELAY_ACTIONS.includes(actionUUID)) buildIconGrid();
+}
 
 function applyActionKind() {
   const isRelay = RELAY_ACTIONS.includes(actionUUID);
   const hasTimer = [A.stream, A.record, A.recordpause].includes(actionUUID);
 
-  els.actionName.textContent = `OBS Control · ${ACTION_NAMES[actionUUID] || "Key"}`;
+  els.actionName.textContent = ACTION_NAMES[actionUUID] || "Key";
 
   section("scene").hidden = actionUUID !== A.scene;
   section("audio").hidden = actionUUID !== A.audio;
@@ -336,21 +361,7 @@ function applyActionKind() {
   // On an OBS key the Relay section sits last; on a Relay key it's the point.
   if (isRelay) els.relayPanel.open = true;
 
-  els.iconHint.innerHTML = HINTS[actionUUID] || "The <b>-on-</b> version shows while it's live.";
-  numberSections();
-  if (!isRelay) buildIconGrid();
-}
-
-/** Sections read 01 // SCENE, 02 // ICON … in the order they're shown. */
-function numberSections() {
-  let n = 0;
-  for (const label of document.querySelectorAll(".numbered")) {
-    const block = label.closest(".block");
-    if (!block || block.hidden) continue;
-    n += 1;
-    if (!label.dataset.text) label.dataset.text = label.textContent;
-    label.textContent = `${String(n).padStart(2, "0")} // ${label.dataset.text}`;
-  }
+  updateIconStyle();
 }
 
 function buildIconGrid() {
@@ -364,21 +375,20 @@ function buildIconGrid() {
   const html = [];
   const builtIn = () => {
     html.push('<p class="group-title">Built in</p>');
-    for (const f of FALLBACK_ICONS) html.push(fallbackTile(f));
+    for (const f of FALLBACK_ICONS) html.push(drawnTile(f));
   };
 
   if (isAudio) {
     builtIn();
-    html.push('<p class="group-title">Your artwork</p>');
+    html.push(`<p class="group-title">${iconStyle === "art" ? "Your artwork" : "Icons"}</p>`);
   }
   for (const icon of packed) html.push(packTile(icon));
   if (!isAudio) builtIn();
 
   els.iconGrid.innerHTML = html.join("");
 
-  for (const f of FALLBACK_ICONS) {
-    const img = els.iconGrid.querySelector(`[data-icon="${f.id}"] img`);
-    if (img) img.src = renderFallback(f.shape, { on: false });
+  for (const img of els.iconGrid.querySelectorAll("img:not([src])")) {
+    img.src = renderKey({ glyph: img.closest(".icon").dataset.icon });
   }
 
   for (const tile of els.iconGrid.querySelectorAll(".icon")) {
@@ -392,6 +402,7 @@ function buildIconGrid() {
 }
 
 function packTile(icon) {
+  if (iconStyle === "ctd" && hasGlyph(icon.id)) return drawnTile(icon);
   // Preview the active variant: that's the one people are picking for.
   const file = (icon.on && icon.on.gif) || (icon.off && icon.off.gif);
   return `<button type="button" class="icon" data-icon="${escapeHtml(icon.id)}" title="${escapeHtml(icon.id)}">
@@ -400,10 +411,10 @@ function packTile(icon) {
   </button>`;
 }
 
-function fallbackTile(f) {
-  return `<button type="button" class="icon" data-icon="${escapeHtml(f.id)}" title="Drawn by the plugin">
+function drawnTile(icon) {
+  return `<button type="button" class="icon" data-icon="${escapeHtml(icon.id)}">
     <img alt="" />
-    <span class="name">${escapeHtml(f.label)}</span>
+    <span class="name">${escapeHtml(icon.label)}</span>
   </button>`;
 }
 
@@ -442,7 +453,7 @@ function updateTimerSourceHint() {
   els.timerSourceHint.textContent = !relayClock
     ? "Counts from OBS starting its stream output."
     : linked
-      ? "Counts from Relay's session going live, the same clock as Relay Status."
+      ? "Counts from Relay's session going live, the same clock as Relay status."
       : "Link CTD Relay below to use its clock. Until then the key shows no time.";
 }
 
@@ -477,11 +488,11 @@ els.browserSelect.addEventListener("change", () => {
 });
 
 els.destSelect.addEventListener("change", () => {
-  const option = els.destSelect.selectedOptions[0];
-  settings.destinationId = els.destSelect.value;
+  const id = els.destSelect.value;
+  const known = ((relayState && relayState.destinations) || []).find((d) => d.id === id);
   // Kept so the key can still find it by name if Relay recreates it.
-  settings.destinationName = els.destSelect.value && option
-    ? option.textContent.replace(/ · .*$/, "") : "";
+  settings.destinationName = known ? known.name : id ? settings.destinationName : "";
+  settings.destinationId = id;
   pushSettings();
 });
 
@@ -512,6 +523,14 @@ els.showTimer.addEventListener("change", () => {
   settings.showTimer = els.showTimer.checked;
   pushSettings();
 });
+
+for (const chip of els.styleChips) {
+  chip.addEventListener("click", () => {
+    iconStyle = chip.dataset.style;
+    updateIconStyle();
+    pushGlobal({ iconStyle });
+  });
+}
 
 els.animate.addEventListener("change", () => {
   animate = els.animate.checked;
@@ -569,3 +588,8 @@ els.relayProfile.addEventListener("change", () => {
 });
 
 els.relayDisconnect.addEventListener("click", () => toPlugin({ relay: "disconnect" }));
+
+// The BRB and camera icons have lettering in them: redraw once the font is in.
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('600 40px "Hanken Grotesk"').then(() => { if (actionUUID) updateIconStyle(); });
+}

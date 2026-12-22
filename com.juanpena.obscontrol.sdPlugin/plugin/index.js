@@ -16,8 +16,8 @@
  * action's own settings, somewhere the deck software never rewrites.
  */
 
-/* global ObsClient, RelayClient, ICON_DATA, ICON_INDEX, CTD, FONT,
-   renderFallback, renderUnconfigured, renderOffline, renderRelayStatus, renderRelayDestination */
+/* global ObsClient, RelayClient, ICON_DATA, ICON_INDEX, CTD, hasGlyph, drawFigure,
+   drawLine, renderKey, renderReadout, renderUnconfigured, renderOffline, renderRelayStatus, renderRelayDestination */
 
 const DEFAULT_CONNECTION = { host: "127.0.0.1", port: 4455, password: "" };
 const STORAGE_KEY = "ctd-obscontrol.globals";
@@ -28,13 +28,14 @@ let pluginUUID = null;
 let obs = null;
 let relay = null;
 
-// context -> { action, settings, lastKey, renderToken }
+// context -> { action, settings, info, lastKey, renderToken }
 const tiles = {};
 
 let iconIndex = [];                 // from icons/icons.json
 const iconsById = new Map();
 let connection = { ...DEFAULT_CONNECTION };
-let animate = true;                 // send GIFs; off = static first frame
+let iconStyle = "ctd";              // "ctd" line icons, or "art" for the GIF pack
+let animate = true;                 // artwork only: send GIFs; off = static first frame
 let relayConfig = { api: "", token: "", profileId: "" };
 
 // ---------- deck connection ----------
@@ -74,6 +75,7 @@ function handleDeckMessage(msg) {
       tiles[context] = {
         action: action || (payload && payload.action),
         settings: normalize(payload && payload.settings),
+        info: !!(payload && payload.controller === "Information"),   // on the S15's info strip
         lastKey: null
       };
       updateRelayInterest();
@@ -148,6 +150,7 @@ function buildInspectorState() {
     inputs: obs ? obs.inputs : [],
     browserSources: obs ? obs.browserSources : [],
     connection,
+    iconStyle,
     animate,
     icons: iconIndex,
     relay: relay ? {
@@ -204,7 +207,7 @@ function applySettings(context, settings) {
 }
 
 /**
- * Merge shared settings: OBS connection, animation, CTD Relay. Keys left out
+ * Merge shared settings: OBS connection, icon style, animation, CTD Relay. Keys left out
  * keep their value, so a partial update from the inspector — or global
  * settings saved before Relay existed — never wipes the rest.
  *
@@ -223,6 +226,7 @@ function applyGlobalSettings(settings, persist) {
       password: conn.password || ""
     };
   }
+  if (settings.iconStyle === "ctd" || settings.iconStyle === "art") iconStyle = settings.iconStyle;
   if (typeof settings.animate === "boolean") animate = settings.animate;
   if (settings.relay) {
     relayConfig = {
@@ -240,7 +244,7 @@ function applyGlobalSettings(settings, persist) {
 }
 
 function currentGlobals() {
-  return { connection, animate, relay: relayConfig };
+  return { connection, iconStyle, animate, relay: relayConfig };
 }
 
 function persistGlobals() {
@@ -392,6 +396,7 @@ function showOk(context) {
 /**
  * Decide what a tile should look like right now.
  * `active` means "this is live": scene on program, audio unmuted, output running.
+ * `tone` and `word` say which kind of live it is, for the CTD style.
  */
 function describe(tile) {
   const { action, settings } = tile;
@@ -399,23 +404,23 @@ function describe(tile) {
 
   switch (action) {
     case "com.juanpena.obscontrol.scene":
-      if (!settings.sceneName) return { unconfigured: "Pick scene" };
+      if (!settings.sceneName) return { unconfigured: "Pick a scene" };
       return {
         active: online && obs.currentScene === settings.sceneName,
         label: settings.sceneName,
-        fallback: "scene",
+        fallback: "fallback:scene",
         online
       };
 
     case "com.juanpena.obscontrol.audio": {
-      if (!settings.inputName) return { unconfigured: "Pick audio" };
+      if (!settings.inputName) return { unconfigured: "Pick audio", fallback: "fallback:mic" };
       // Unmuted is the "on" look — the input is live and being heard.
       const muted = online ? obs.muted[settings.inputName] !== false : true;
       return {
         active: online && !muted,
         muted,
         label: settings.inputName,
-        fallback: "mic",
+        fallback: "fallback:mic",
         online
       };
     }
@@ -423,46 +428,52 @@ function describe(tile) {
     case "com.juanpena.obscontrol.stream":
       return {
         active: online && obs.streaming,
+        tone: "air",
+        word: "Live",
         timer: settings.showTimer ? streamTimer(settings) : null,
         label: "Stream",
-        fallback: "tower",
+        fallback: "ctrl-livestream",
         online
       };
 
     case "com.juanpena.obscontrol.record":
       return {
         active: online && obs.recording,
+        tone: online && obs.recordPaused ? "paused" : "recording",
+        word: online && obs.recordPaused ? "Paused" : "Recording",
         timer: online && obs.recording && settings.showTimer
           ? formatDuration(obs.recordDuration) : null,
         label: "Record",
-        fallback: "record",
+        fallback: "ctrl-record",
         online
       };
 
     case "com.juanpena.obscontrol.recordpause":
       return {
         active: online && obs.recording && obs.recordPaused,
+        tone: "paused",
+        word: "Paused",
         timer: online && obs.recording && settings.showTimer
           ? formatDuration(obs.recordDuration) : null,
         label: "Pause",
-        fallback: "record",
+        fallback: "ctrl-record-pause",
         online
       };
 
     case "com.juanpena.obscontrol.virtualcam":
       return {
         active: online && obs.virtualCam,
-        label: "Virtual Cam",
-        fallback: "scene",
+        label: "Virtual cam",
+        fallback: "ctrl-virtualcam",
         online
       };
 
     case "com.juanpena.obscontrol.refreshbrowser":
-      if (!settings.browserSource) return { unconfigured: "Pick source" };
+      if (!settings.browserSource) return { unconfigured: "Pick a source", fallback: "ctrl-refresh-browser" };
       return {
         active: false,
         label: settings.browserSource,
-        fallback: "scene",
+        fallback: "ctrl-refresh-browser",
         online
       };
 
@@ -485,7 +496,7 @@ function describe(tile) {
 
     case "com.juanpena.obscontrol.relaydest": {
       if (!relay || !relay.configured) return { unconfigured: "Link Relay" };
-      if (!settings.destinationId && !settings.destinationName) return { unconfigured: "Pick platform" };
+      if (!settings.destinationId && !settings.destinationName) return { unconfigured: "Pick platform", fallback: "ctrl-livestream" };
       const dest = findDestination(settings);
       return {
         relay: {
@@ -551,19 +562,17 @@ async function render(context) {
   }
 
   // Skip the work entirely if nothing that affects the picture has changed.
-  const key = [
-    iconId, view.unconfigured || "", view.active ? 1 : 0, view.muted ? 1 : 0,
-    view.online ? 1 : 0, animate ? 1 : 0, showLabel ? view.label : "",
-    view.timer || ""
-  ].join("|");
+  // The token moves first: a render still loading for a state we've since left
+  // must not land on top of the picture that's already right.
+  const key = JSON.stringify([view, iconId, showLabel, iconStyle, animate]);
+  tile.renderToken = key;
   if (tile.lastKey === key) return;
 
-  tile.renderToken = key;
   let image;
   try {
-    image = await resolveImage(view, iconId, showLabel);
+    image = await resolveImage(view, iconId, showLabel, tile.info);
   } catch (e) {
-    image = renderUnconfigured("Icon?");
+    image = renderUnconfigured("Icon missing");
   }
 
   // A newer render started while we were awaiting - let that one win.
@@ -573,32 +582,22 @@ async function render(context) {
   setImage(context, image);
 }
 
-async function resolveImage(view, iconId, showLabel) {
-  if (view.unconfigured) return renderUnconfigured(view.unconfigured);
+async function resolveImage(view, iconId, showLabel, info) {
+  if (view.unconfigured) return renderUnconfigured(view.unconfigured, view.fallback);
+  if (!usesArtwork(iconId)) return view.online ? renderCtdKey(view, iconId, showLabel, info) : renderOffline();
 
-  // OBS is unreachable. Prefer the artwork made for it; fall back to dimming
-  // whatever this key normally shows, so the layout stays recognisable.
+  // From here down: a key showing the GIF pack.
   if (!view.online) {
     const offlineArt = iconsById.get("ctrl-disconnected");
     if (offlineArt) {
       if (animate && ICON_DATA[offlineArt.on.gif]) return ICON_DATA[offlineArt.on.gif];
       return imageToDataURL(await loadImage(`../icons/${offlineArt.on.png}`));
     }
-    const own = iconsById.get(iconId);
-    return renderOffline(own ? await loadImage(`../icons/${own.off.png}`) : null);
+    return renderOffline();
   }
 
   const icon = iconsById.get(iconId);
   const variant = view.active ? "on" : "off";
-
-  // No pack icon chosen (or it went missing) - draw one.
-  if (!icon) {
-    const shape = iconId.startsWith("fallback:") ? iconId.slice(9) : view.fallback;
-    const text = view.timer || (showLabel ? view.label : null);
-    const drawn = renderFallback(shape, { on: view.active, muted: view.muted, compact: !!text });
-    if (!text) return drawn;
-    return compose(await loadDataURL(drawn), text, !!view.timer, false);
-  }
 
   const files = icon[variant] || icon.off;
 
@@ -610,12 +609,27 @@ async function resolveImage(view, iconId, showLabel) {
   return imageToDataURL(await loadImage(`../icons/${files.png}`));
 }
 
-function loadDataURL(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("bad image data"));
-    img.src = url;
+/** The GIF pack shows when it's chosen, or for an icon with no CTD version. */
+function usesArtwork(iconId) {
+  return iconsById.has(iconId) && (iconStyle === "art" || !hasGlyph(iconId));
+}
+
+function renderCtdKey(view, iconId, showLabel, info) {
+  // A running clock on the info strip reads like the Relay badges beside it.
+  if (info && view.active && view.timer) {
+    return renderReadout({
+      band: view.tone === "air" ? "live" : view.tone, state: view.word,
+      main: view.timer, figure: true, detail: view.label
+    });
+  }
+  return renderKey({
+    info,
+    glyph: hasGlyph(iconId) ? iconId : view.fallback,
+    tone: view.active ? view.tone || "on" : view.muted ? "off" : "idle",
+    muted: view.muted,
+    timer: view.timer,
+    word: view.active ? view.word : null,
+    name: showLabel ? view.label : null
   });
 }
 
@@ -653,10 +667,9 @@ function imageToDataURL(img) {
  * it again a little smaller and higher, leaving the lower part of the panel
  * clear for the text.
  *
- * @param {boolean} isTimer  timers get bigger digits; a mono face keeps them
- *                           from jittering as the seconds tick over
+ * @param {boolean} isTimer  timers get bigger digits
  */
-function compose(img, text, isTimer, moveGlyph = true) {
+function compose(img, text, isTimer) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d");
@@ -667,12 +680,10 @@ function compose(img, text, isTimer, moveGlyph = true) {
   // Reading pixels back only fails on a tainted canvas; then just add the text.
   let panel = null;
   let glyph = null;
-  if (moveGlyph) {
-    try {
-      panel = panelColour(ctx);
-      glyph = glyphBounds(ctx, panel);
-    } catch (e) { /* leave the artwork as it is */ }
-  }
+  try {
+    panel = panelColour(ctx);
+    glyph = glyphBounds(ctx, panel);
+  } catch (e) { /* leave the artwork as it is */ }
 
   if (glyph) {
     // Room above the text, inside the frame's glow.
@@ -690,22 +701,9 @@ function compose(img, text, isTimer, moveGlyph = true) {
       128 - w / 2, room.y + (room.h - h) / 2, w, h);
   }
 
-  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = CTD.ink;
-
-  // Timers are HUD readouts (mono, like the brand's TC 00:42:17:08); names
-  // are labels, mono too, uppercase and tracked out.
-  const label = isTimer ? text : String(text).toUpperCase();
-  let size = isTimer ? 42 : 24;
-  do {
-    ctx.font = `700 ${size}px ${FONT.mono}`;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = isTimer ? "0px" : `${Math.round(size * 0.08)}px`;
-    if (ctx.measureText(label).width <= 164) break;
-    size -= 2;
-  } while (size > 14);
-
-  ctx.fillText(label, 128, isTimer ? 190 : 194);
+  if (isTimer) drawFigure(ctx, text, 190, CTD.ink, 46, 164);
+  else drawLine(ctx, text, 194, CTD.ink, 28, null, 164);
   return canvas.toDataURL("image/png");
 }
 
@@ -777,11 +775,8 @@ function invalidateAll() {
 iconIndex = typeof ICON_INDEX !== "undefined" ? ICON_INDEX : [];
 for (const icon of iconIndex) iconsById.set(icon.id, icon);
 
-// Canvas text silently falls back to a system face if the CTD fonts haven't
-// loaded yet, so redraw everything once they have.
+// Canvas text silently falls back to a system face if the CTD font hasn't
+// loaded yet, so redraw everything once it has.
 if (document.fonts && document.fonts.load) {
-  Promise.all([
-    '600 40px "Chakra Petch"', '700 40px "Chakra Petch"', '700 30px "Space Grotesk"',
-    '400 20px "Space Mono"', '700 20px "Space Mono"'
-  ].map((font) => document.fonts.load(font))).then(invalidateAll, invalidateAll);
+  document.fonts.load('600 40px "Hanken Grotesk"').then(invalidateAll, invalidateAll);
 }

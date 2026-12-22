@@ -1,0 +1,5 @@
+#!/bin/sh
+# Clear the old copy so files dropped from this version don't linger.
+# Key settings live in the deck's profiles, not in here.
+rm -rf "$HOME/Library/Application Support/HotSpot/StreamDock/plugins/com.juanpena.obscontrol.sdPlugin"
+exit 0

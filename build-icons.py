@@ -30,26 +30,26 @@ OUT = ROOT / "com.juanpena.obscontrol.sdPlugin" / "icons"
 
 KEY_SIZE = 126
 
-# Prettier labels for the picker. Anything not listed is title-cased from its id.
+# Prettier labels for the picker. Anything not listed is made from its id.
 LABELS = {
     "brb": "BRB",
     "c4": "C4",
     "cs2": "CS2",
     "dj": "DJ",
-    "dj-roof": "DJ Roof",
-    "irl-cam1": "IRL Cam 1",
-    "irl-cam2": "IRL Cam 2",
-    "comingback": "Coming Back",
-    "justchatting": "Just Chatting",
-    "livestream": "Live Stream",
-    "virtualcam": "Virtual Cam",
+    "dj-roof": "DJ roof",
+    "irl-cam1": "IRL cam 1",
+    "irl-cam2": "IRL cam 2",
+    "comingback": "Coming back",
+    "justchatting": "Just chatting",
+    "livestream": "Live stream",
+    "virtualcam": "Virtual cam",
 }
 
 
 def label_for(short_id: str) -> str:
     if short_id in LABELS:
         return LABELS[short_id]
-    return short_id.replace("-", " ").title()
+    return short_id.replace("-", " ").capitalize()
 
 
 def run(args):

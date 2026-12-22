@@ -15,7 +15,7 @@ const ICON_INDEX = [
   },
   {
     "id": "ctrl-livestream",
-    "label": "Live Stream",
+    "label": "Live stream",
     "group": "ctrl",
     "off": {
       "gif": "ctrl-livestream-off.gif",
@@ -41,7 +41,7 @@ const ICON_INDEX = [
   },
   {
     "id": "ctrl-record-pause",
-    "label": "Record Pause",
+    "label": "Record pause",
     "group": "ctrl",
     "off": {
       "gif": "ctrl-record-pause-off.gif",
@@ -54,7 +54,7 @@ const ICON_INDEX = [
   },
   {
     "id": "ctrl-refresh-browser",
-    "label": "Refresh Browser",
+    "label": "Refresh browser",
     "group": "ctrl",
     "off": {
       "gif": "ctrl-refresh-browser-off.gif",
@@ -67,7 +67,7 @@ const ICON_INDEX = [
   },
   {
     "id": "ctrl-virtualcam",
-    "label": "Virtual Cam",
+    "label": "Virtual cam",
     "group": "ctrl",
     "off": {
       "gif": "ctrl-virtualcam-off.gif",
@@ -119,7 +119,7 @@ const ICON_INDEX = [
   },
   {
     "id": "scene-comingback",
-    "label": "Coming Back",
+    "label": "Coming back",
     "group": "scene",
     "off": {
       "gif": "scene-comingback-off.gif",
@@ -184,7 +184,7 @@ const ICON_INDEX = [
   },
   {
     "id": "scene-dj-roof",
-    "label": "DJ Roof",
+    "label": "DJ roof",
     "group": "scene",
     "off": {
       "gif": "scene-dj-roof-off.gif",
@@ -210,7 +210,7 @@ const ICON_INDEX = [
   },
   {
     "id": "scene-irl-cam1",
-    "label": "IRL Cam 1",
+    "label": "IRL cam 1",
     "group": "scene",
     "off": {
       "gif": "scene-irl-cam1-off.gif",
@@ -223,7 +223,7 @@ const ICON_INDEX = [
   },
   {
     "id": "scene-irl-cam2",
-    "label": "IRL Cam 2",
+    "label": "IRL cam 2",
     "group": "scene",
     "off": {
       "gif": "scene-irl-cam2-off.gif",
@@ -236,7 +236,7 @@ const ICON_INDEX = [
   },
   {
     "id": "scene-justchatting",
-    "label": "Just Chatting",
+    "label": "Just chatting",
     "group": "scene",
     "off": {
       "gif": "scene-justchatting-off.gif",

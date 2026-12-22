@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>CTD OBS Control</title>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <!-- Deck plugins live in the user's own Library: no admin password. -->
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <volume-check><allowed-os-versions><os-version min="10.15"/></allowed-os-versions></volume-check>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <choices-outline><line choice="plugin"/></choices-outline>
+  <choice id="plugin" title="CTD OBS Control"><pkg-ref id="com.juanpena.obscontrol.pkg"/></choice>
+  <pkg-ref id="com.juanpena.obscontrol.pkg" version="@VERSION@">plugin.pkg</pkg-ref>
+</installer-gui-script>

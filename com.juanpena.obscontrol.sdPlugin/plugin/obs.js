@@ -335,7 +335,7 @@ class ObsClient {
       case "SceneNameChanged":
       case "SceneCreated":
       case "SceneRemoved":
-        this.refreshScenes();
+        this.refreshScenes().then(() => this.onStateChange());
         return;
 
       case "CurrentSceneCollectionChanged":
@@ -351,7 +351,7 @@ class ObsClient {
       case "InputCreated":
       case "InputRemoved":
       case "InputNameChanged":
-        this.refreshInputs();
+        this.refreshInputs().then(() => this.onStateChange());
         return;
 
       case "StreamStateChanged":
