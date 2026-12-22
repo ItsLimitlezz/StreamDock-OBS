@@ -1,72 +1,57 @@
 /**
- * Canvas-drawn key images, in the CineTech Digital system (the "CineTech
- * Digital" design-system artifact: tokens.json and the brand book).
+ * Canvas-drawn key images, in the CineTech Digital design system (Night theme).
  *
- * Two jobs. Fallback glyphs stand in for artwork that does not exist yet —
- * most importantly the mic / desktop-audio mute glyphs — and copy the look of
- * the GIF pack: void ground, ink outline, cyan and magenta offset copies, a
- * rounded border on the active variant. Readout tiles (CTD Relay status,
- * destinations) are type-led, like the brand's HUD copy: mono for readouts,
- * Chakra Petch for big figures, Space Grotesk for names, all uppercase.
+ * One rule carries a whole deck: a dark key is idle, a solid block is running.
+ * Cyan is what's selected or switched on, magenta is on air and nothing else,
+ * red is recording, amber is paused. Everything but plain cyan also says its
+ * state in words, so no key depends on telling colours apart.
+ *
+ * Text never goes below 24 px here: keys are 126 px, so that's 12 px on the deck.
+ * The S15's info badges are coarser than its keys, so readouts, which is what
+ * sits there, use bigger type and only three things: a state band, the one thing
+ * to read, and a line of detail. They look the same on a key.
  */
+
+/* global GLYPHS, MUTED_GLYPHS */
 
 const SIZE = 256;
 
-// tokens.json, Night theme
+// tokens.css, Night theme
 const CTD = {
-  void: "#04070c",
-  surface: "#08111a",
-  surfaceRaised: "#0b1821",
-  line: "#1a2127",
-  lineStrong: "#222b34",
-  ink: "#f2fbff",
-  inkBody: "#b9c6ce",
-  inkMuted: "#8ba3af",
+  void: "#0b0c0e",
+  surfaceRaised: "#1c1f23",
+  ink: "#f4f5f6",
+  inkBody: "#c2c7cc",
+  inkMuted: "#949ba3",
   cyan: "#39e7ff",
-  cyanDeep: "#0d2b33",
+  onAccent: "#0b0c0e",
   magenta: "#ff00b8",
-  onAccent: "#04070c"
+  onMagenta: "#0b0c0e",
+  magentaText: "#ff4fcb",
+  warning: "#e8b04a",
+  danger: "#ff7a70",
+  tallyProgram: "#ff0000"
 };
 
-const FONT = {
-  display: '"Chakra Petch", "Arial Narrow", system-ui, sans-serif',
-  heading: '"Space Grotesk", system-ui, sans-serif',
-  mono: '"Space Mono", ui-monospace, "SF Mono", Menlo, monospace'
+const FONT = '"Hanken Grotesk", system-ui, sans-serif';
+
+const TONES = {
+  idle: { fill: CTD.void, glyph: CTD.ink, text: CTD.inkBody },
+  off: { fill: CTD.void, glyph: CTD.inkMuted, text: CTD.inkMuted },
+  on: { fill: CTD.cyan, glyph: CTD.onAccent, text: CTD.onAccent },
+  air: { fill: CTD.magenta, glyph: CTD.onMagenta, text: CTD.onMagenta },
+  recording: { fill: CTD.tallyProgram, glyph: CTD.void, text: CTD.void },
+  paused: { fill: CTD.warning, glyph: CTD.void, text: CTD.void }
 };
 
-const CYAN = CTD.cyan;
-const MAGENTA = CTD.magenta;
-const WHITE = CTD.ink;
-const GLITCH_OFFSET = 5;
-const STROKE = 11;
-
-function newCanvas() {
+function newCanvas(fill) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = CTD.void;
+  ctx.fillStyle = fill || CTD.void;
   ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.lineWidth = STROKE;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+  ctx.textBaseline = "middle";
   return { canvas, ctx };
-}
-
-/** Draw `shape` three times — cyan left, magenta right, white on top. */
-function glitch(ctx, shape) {
-  const passes = [
-    [-GLITCH_OFFSET, CYAN],
-    [GLITCH_OFFSET, MAGENTA],
-    [0, WHITE]
-  ];
-  for (const [dx, color] of passes) {
-    ctx.save();
-    ctx.translate(dx, 0);
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    shape(ctx);
-    ctx.restore();
-  }
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -79,340 +64,271 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** The white rounded border that marks the active / "-on-" variant. */
-function activeBorder(ctx) {
-  ctx.save();
-  ctx.strokeStyle = WHITE;
-  ctx.lineWidth = 10;
-  roundRect(ctx, 12, 12, SIZE - 24, SIZE - 24, 44);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function slash(ctx) {
-  ctx.beginPath();
-  ctx.moveTo(56, 52);
-  ctx.lineTo(200, 204);
-  ctx.stroke();
-}
-
 // ---------- glyphs ----------
 
-const SHAPES = {
-  mic(ctx) {
-    roundRect(ctx, 106, 52, 44, 88, 22);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(128, 130, 46, 0, Math.PI);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(128, 176);
-    ctx.lineTo(128, 202);
-    ctx.moveTo(100, 202);
-    ctx.lineTo(156, 202);
-    ctx.stroke();
-  },
+const GLYPH_STROKE = 1.7;   // on the 24-unit grid
 
-  speaker(ctx) {
-    ctx.beginPath();
-    ctx.moveTo(68, 104);
-    ctx.lineTo(100, 104);
-    ctx.lineTo(140, 66);
-    ctx.lineTo(140, 190);
-    ctx.lineTo(100, 152);
-    ctx.lineTo(68, 152);
-    ctx.closePath();
-    ctx.stroke();
-    for (const r of [30, 54]) {
+function hasGlyph(id) {
+  return Object.prototype.hasOwnProperty.call(GLYPHS, id);
+}
+
+function drawParts(ctx, parts, scale) {
+  // The grid may be shrunk for a combined icon; the line weight must not be.
+  ctx.lineWidth = GLYPH_STROKE / scale;
+  for (const part of parts) {
+    if (typeof part === "string") {
+      ctx.stroke(new Path2D(part));
+    } else if (part.circle) {
       ctx.beginPath();
-      ctx.arc(150, 128, r, -Math.PI / 3, Math.PI / 3);
+      ctx.arc(part.circle[0], part.circle[1], part.circle[2], 0, Math.PI * 2);
+      if (part.fill) ctx.fill();
+      else ctx.stroke();
+    } else if (part.rect) {
+      roundRect(ctx, ...part.rect);
       ctx.stroke();
+    } else if (part.text) {
+      ctx.font = `600 ${part.size}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillText(part.text, part.at[0], part.at[1]);
+    } else if (part.parts) {
+      ctx.save();
+      ctx.translate(part.center[0], part.center[1]);
+      ctx.scale(part.scale, part.scale);
+      ctx.translate(-12, -12);
+      drawParts(ctx, part.parts, scale * part.scale);
+      ctx.restore();
+      ctx.lineWidth = GLYPH_STROKE / scale;
     }
-  },
-
-  speakerQuiet(ctx) {
-    ctx.beginPath();
-    ctx.moveTo(68, 104);
-    ctx.lineTo(100, 104);
-    ctx.lineTo(140, 66);
-    ctx.lineTo(140, 190);
-    ctx.lineTo(100, 152);
-    ctx.lineTo(68, 152);
-    ctx.closePath();
-    ctx.stroke();
-  },
-
-  scene(ctx) {
-    roundRect(ctx, 46, 66, 164, 116, 14);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(128, 182);
-    ctx.lineTo(128, 204);
-    ctx.moveTo(92, 204);
-    ctx.lineTo(164, 204);
-    ctx.stroke();
-  },
-
-  tower(ctx) {
-    // Emitter dot, broadcast arcs fanning out to either side, mast below.
-    ctx.beginPath();
-    ctx.arc(128, 96, 15, 0, Math.PI * 2);
-    ctx.fill();
-    const SPREAD = Math.PI / 3.4;   // half-width of each arc
-    for (const r of [44, 74]) {
-      ctx.beginPath();
-      ctx.arc(128, 96, r, Math.PI - SPREAD, Math.PI + SPREAD);  // left
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(128, 96, r, -SPREAD, SPREAD);                     // right
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(128, 118);
-    ctx.lineTo(128, 200);
-    ctx.stroke();
-  },
-
-  record(ctx) {
-    ctx.beginPath();
-    ctx.arc(128, 128, 68, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(128, 128, 30, 0, Math.PI * 2);
-    ctx.fill();
-  },
-
-  unplugged(ctx) {
-    roundRect(ctx, 60, 74, 136, 108, 16);
-    ctx.stroke();
-    slash(ctx);
   }
-};
-
-/**
- * @param {string} shape  key of SHAPES
- * @param {{on?: boolean, muted?: boolean, label?: string}} opts
- */
-function renderFallback(shape, opts) {
-  opts = opts || {};
-  const { canvas, ctx } = newCanvas();
-  const draw = SHAPES[shape] || SHAPES.scene;
-
-  // compact: shrink the glyph into the upper part of the key, leaving the
-  // bottom clear for a timer or name painted on afterwards.
-  ctx.save();
-  if (opts.compact) {
-    ctx.translate(SIZE / 2, 100);
-    ctx.scale(0.62, 0.62);
-    ctx.translate(-SIZE / 2, -SIZE / 2);
-  }
-  glitch(ctx, (c) => {
-    draw(c);
-    if (opts.muted) slash(c);
-  });
-  ctx.restore();
-
-  if (opts.on) activeBorder(ctx);
-  if (opts.label) drawLabel(ctx, opts.label);
-  return canvas.toDataURL("image/png");
 }
 
-function drawLabel(ctx, text) {
+function drawGlyph(ctx, id, y, size, color, background, muted) {
+  const known = hasGlyph(id) ? id : "fallback:scene";
+  const mutedParts = muted && MUTED_GLYPHS[known];
   ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = CTD.inkMuted;
-  ctx.font = `700 24px ${FONT.mono}`;
-  ctx.fillText(String(text).toUpperCase(), SIZE / 2, SIZE - 28);
-  ctx.restore();
-}
-
-/** Shown when a tile has no scene / input picked yet. */
-function renderUnconfigured(label) {
-  const { canvas, ctx } = newCanvas();
-  ctx.save();
-  ctx.globalAlpha = 0.5;
-  glitch(ctx, SHAPES.scene);
-  ctx.restore();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = CTD.inkMuted;
-  ctx.font = `700 24px ${FONT.mono}`;
-  ctx.fillText(String(label || "Set up").toUpperCase(), SIZE / 2, 224);
-  return canvas.toDataURL("image/png");
-}
-
-/**
- * Dim a tile's normal artwork and mark it with a red dot, so a dropped OBS
- * connection is obvious without destroying the layout you memorised.
- *
- * @param {HTMLImageElement|null} image  already-loaded artwork, or null
- */
-function renderOffline(image) {
-  const { canvas, ctx } = newCanvas();
-  if (image) {
-    ctx.save();
-    ctx.globalAlpha = 0.28;
-    ctx.drawImage(image, 0, 0, SIZE, SIZE);
-    ctx.restore();
-  } else {
-    ctx.save();
-    ctx.globalAlpha = 0.4;
-    glitch(ctx, SHAPES.unplugged);
-    ctx.restore();
-  }
-  ctx.fillStyle = CTD.magenta;
-  ctx.beginPath();
-  ctx.arc(SIZE - 34, 34, 14, 0, Math.PI * 2);
-  ctx.fill();
-  return canvas.toDataURL("image/png");
-}
-
-// ---------- CTD readout tiles ----------
-
-/** Monitor-style safe-area grid behind readouts (`grid-line`), like the brand's stages. */
-function stageGrid(ctx) {
-  ctx.save();
-  ctx.strokeStyle = CTD.surfaceRaised;
-  ctx.lineWidth = 2;
-  for (let x = 32; x < SIZE; x += 32) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, SIZE); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(SIZE, x); ctx.stroke();
+  ctx.translate(SIZE / 2 - size / 2, y - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = ctx.fillStyle = color;
+  drawParts(ctx, mutedParts || GLYPHS[known], 1);
+  if (muted && !mutedParts) {
+    const slash = new Path2D("m2 2 20 20");
+    ctx.strokeStyle = background;
+    ctx.lineWidth = GLYPH_STROKE * 3;
+    ctx.stroke(slash);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = GLYPH_STROKE;
+    ctx.stroke(slash);
   }
   ctx.restore();
 }
 
-function setSpacing(ctx, em, px) {
-  // Canvas letter-spacing exists in current Chromium; older webviews just skip it.
-  if ("letterSpacing" in ctx) ctx.letterSpacing = `${Math.round(em * px)}px`;
+// ---------- text ----------
+
+/** Characters with their widths; digits share one width so clocks don't jitter. */
+function measureCells(ctx, text) {
+  let digit = 0;
+  for (let i = 0; i < 10; i++) digit = Math.max(digit, ctx.measureText(String(i)).width);
+  const cells = Array.from(text).map((ch) => ({
+    ch, w: /\d/.test(ch) ? digit : ctx.measureText(ch).width
+  }));
+  return { cells, width: cells.reduce((sum, c) => sum + c.w, 0) };
 }
 
-/** Fit `text` into `maxWidth` by stepping the size down. */
-function fitText(ctx, text, weight, family, start, min, maxWidth, em) {
+/** One centred line of digits (a clock, a count), sized to fit. */
+function drawFigure(ctx, text, y, color, start, maxWidth) {
+  ctx.save();
   let size = start;
+  let line;
   for (;;) {
-    ctx.font = `${weight} ${size}px ${family}`;
-    setSpacing(ctx, em || 0, size);
-    if (ctx.measureText(text).width <= maxWidth || size <= min) return size;
+    ctx.font = `600 ${size}px ${FONT}`;
+    line = measureCells(ctx, text);
+    if (line.width <= (maxWidth || SIZE - 28) || size <= 24) break;
     size -= 2;
   }
-}
-
-function centerText(ctx, text, y, color, weight, family, start, min, em) {
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   ctx.fillStyle = color;
-  fitText(ctx, text, weight, family, start, min, SIZE - 28, em);
-  ctx.fillText(text, SIZE / 2, y);
+  ctx.textAlign = "center";
+  let x = (SIZE - line.width) / 2;
+  for (const { ch, w } of line.cells) {
+    ctx.fillText(ch, x + w / 2, y);
+    x += w;
+  }
   ctx.restore();
 }
 
-/** The magenta LIVE pill (StatusBadge `ctd-live`): on-accent dot + word. */
-function livePill(ctx, y, word, fill) {
-  const text = (word || "LIVE").toUpperCase();
+/** One centred line of words: shrinks to 24 px, then is cut with an ellipsis. */
+function drawLine(ctx, text, y, color, start, dot, maxWidth) {
   ctx.save();
-  ctx.font = `700 26px ${FONT.mono}`;
-  setSpacing(ctx, 0.2, 26);
-  const w = ctx.measureText(text).width + 70;
-  const h = 48;
-  const x = (SIZE - w) / 2;
-  ctx.fillStyle = fill || CTD.magenta;
-  roundRect(ctx, x, y - h / 2, w, h, h / 2);
-  ctx.fill();
-  ctx.fillStyle = CTD.onAccent;
-  ctx.beginPath();
-  ctx.arc(x + 26, y, 7, 0, Math.PI * 2);
-  ctx.fill();
+  const room = (maxWidth || SIZE - 28) - (dot ? 26 : 0);
+  let size = start || 28;
+  const setFont = () => { ctx.font = `600 ${size}px ${FONT}`; };
+  setFont();
+  while (ctx.measureText(text).width > room && size > 24) { size -= 1; setFont(); }
+  let shown = String(text);
+  while (shown.length > 1 && ctx.measureText(shown).width > room) {
+    shown = `${shown.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
+  }
+  const w = ctx.measureText(shown).width + (dot ? 26 : 0);
+  let x = (SIZE - w) / 2;
+  if (dot) {
+    ctx.fillStyle = dot;
+    ctx.beginPath();
+    ctx.arc(x + 8, y - 1, 8, 0, Math.PI * 2);
+    ctx.fill();
+    x += 26;
+  }
+  ctx.fillStyle = color;
   ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, x + 44, y + 1);
+  ctx.fillText(shown, x, y);
   ctx.restore();
 }
 
-/** A dot plus a word (`ctd-status`): the colour never carries the state alone. */
-function statusLine(ctx, y, word, dotColor, textColor) {
-  const text = word.toUpperCase();
-  ctx.save();
-  ctx.font = `700 22px ${FONT.mono}`;
-  setSpacing(ctx, 0.16, 22);
-  const w = ctx.measureText(text).width + 22;
-  const x = (SIZE - w) / 2;
-  ctx.fillStyle = dotColor;
-  ctx.beginPath();
-  ctx.arc(x + 6, y, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = textColor || CTD.ink;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, x + 22, y + 1);
-  ctx.restore();
-}
+// ---------- keys ----------
 
 /**
- * A full-width inverted band — ink fill, void text — for something that has
- * dropped. The brand has no error hue (magenta means on air, red is reserved
- * for PGM tally), so a dropped destination is the one inverted thing on the deck.
+ * One key.
+ * @param {object} k
+ *   glyph   id in GLYPHS
+ *   tone    a key of TONES
+ *   muted   strike the glyph out
+ *   timer   running clock, or null
+ *   word    the state in words ("Live"), shown with a dot
+ *   dot     the dot's colour, when it isn't the text's
+ *   name    label to show when there is no state word
+ *   info    it sits on the info strip: bigger lettering
  */
-function downBand(ctx, text) {
-  ctx.save();
-  ctx.fillStyle = CTD.ink;
-  ctx.fillRect(0, SIZE - 64, SIZE, 64);
-  ctx.restore();
-  centerText(ctx, `${text} ×`, SIZE - 31, CTD.void, 700, FONT.mono, 26, 16, 0.2);
+function renderKey(k) {
+  const tone = TONES[k.tone] || TONES.idle;
+  const { canvas, ctx } = newCanvas(tone.fill);
+  const line = k.word || k.name;
+  const figure = tone === TONES.idle ? CTD.ink : tone.text;
+
+  if (k.timer && line) {
+    drawGlyph(ctx, k.glyph, 62, 76, tone.glyph, tone.fill, k.muted);
+    drawFigure(ctx, k.timer, 146, figure, 60);
+  } else if (k.timer) {
+    drawGlyph(ctx, k.glyph, 88, 96, tone.glyph, tone.fill, k.muted);
+    drawFigure(ctx, k.timer, 194, figure, 56);
+  } else {
+    drawGlyph(ctx, k.glyph, line ? 100 : 128, line ? 108 : 128, tone.glyph, tone.fill, k.muted);
+  }
+  if (line) drawLine(ctx, line, 210, tone.text, k.info ? 40 : 28, k.word ? k.dot || tone.text : null);
+  return canvas.toDataURL("image/png");
+}
+
+/** Shown when a key has no scene, input or link yet. */
+function renderUnconfigured(label, glyph) {
+  return renderKey({ glyph: glyph || "fallback:scene", tone: "off", name: label || "Set up" });
+}
+
+function renderOffline() {
+  return renderKey({ glyph: "ctrl-disconnected", tone: "off", word: "Offline", dot: CTD.danger });
+}
+
+// ---------- readouts: CTD Relay, and clocks on the info strip ----------
+
+// The state band across the top. Magenta is on air only; test mode streams
+// privately on every platform, so it's cyan.
+const BANDS = {
+  live: { fill: CTD.magenta, text: CTD.onMagenta },
+  test: { fill: CTD.cyan, text: CTD.onAccent },
+  recording: { fill: CTD.tallyProgram, text: CTD.void },
+  paused: { fill: CTD.warning, text: CTD.void },
+  down: { fill: CTD.danger, text: CTD.void },
+  moving: { fill: CTD.surfaceRaised, text: CTD.magentaText },
+  idle: { fill: CTD.surfaceRaised, text: CTD.inkBody, dot: CTD.inkMuted }
+};
+
+const BAND_H = 76;
+
+/**
+ * @param {object} r
+ *   band    a key of BANDS
+ *   state   the word in it
+ *   main    the one thing to read: a clock or a count (figure: true), or a name
+ *   detail  a line under it
+ *   alert   replaces the detail with a solid band, for something that dropped
+ */
+function renderReadout(r) {
+  const { canvas, ctx } = newCanvas(CTD.void);
+  const band = BANDS[r.band] || BANDS.idle;
+  ctx.fillStyle = band.fill;
+  ctx.fillRect(0, 0, SIZE, BAND_H);
+  drawLine(ctx, r.state, BAND_H / 2 + 1, band.text, 44, band.dot || band.text);
+
+  const under = r.alert || r.detail;
+  const y = under ? 138 : 166;
+  if (r.figure) drawFigure(ctx, r.main, y, r.color || CTD.ink, r.main.length > 5 ? 70 : 88);
+  else drawName(ctx, r.main, y, r.color || CTD.ink);
+
+  if (r.alert) {
+    ctx.fillStyle = CTD.danger;
+    ctx.fillRect(0, SIZE - 68, SIZE, 68);
+    drawLine(ctx, r.alert, SIZE - 33, CTD.void, 42);
+  } else if (r.detail) {
+    drawLine(ctx, r.detail, 212, CTD.inkBody, 38);
+  }
+  return canvas.toDataURL("image/png");
+}
+
+/** A readout's name: one line, or two when one would be too small to read. */
+function drawName(ctx, text, y, color) {
+  ctx.font = `600 44px ${FONT}`;
+  const words = text.split(" ");
+  if (words.length < 2 || ctx.measureText(text).width <= SIZE - 28) {
+    drawLine(ctx, text, y, color, 60);
+    return;
+  }
+  // Break where the longer half is shortest.
+  const width = (from, to) => ctx.measureText(words.slice(from, to).join(" ")).width;
+  let at = 1;
+  for (let i = 2; i < words.length; i++) {
+    if (Math.max(width(0, i), width(i)) < Math.max(width(0, at), width(at))) at = i;
+  }
+  drawLine(ctx, words.slice(0, at).join(" "), y - 23, color, 44);
+  drawLine(ctx, words.slice(at).join(" "), y + 21, color, 44);
 }
 
 function formatCount(n) {
-  if (n === null || n === undefined) return "—";
+  if (n === null || n === undefined) return "–";
   if (n < 1000) return String(n);
   if (n < 10000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K`;
   if (n < 1e6) return `${Math.round(n / 1000)}K`;
   return `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
 }
 
+/** "waiting-for-feed" reads "Waiting for feed". */
+function sentence(text) {
+  const words = String(text).replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /**
  * CTD Relay's session at a glance.
- * @param {object} s  { reachable, status, run, viewers, downCount, testMode, mode, error }
+ * @param {object} s  { reachable, revoked, status, run, viewers, downCount, testMode, mode }
  *                    mode "status" (default) or "viewers"
  */
 function renderRelayStatus(s) {
-  const { canvas, ctx } = newCanvas();
-  stageGrid(ctx);
-
   if (!s.reachable) {
-    centerText(ctx, "RELAY", 70, CTD.inkMuted, 700, FONT.heading, 34, 20, 0.04);
-    centerText(ctx, s.revoked ? "TOKEN" : "NO LINK", 132, CTD.ink, 700, FONT.display, 52, 26, 0);
-    centerText(ctx, s.revoked ? "CONNECT AGAIN" : "CHECK RELAY", 194, CTD.inkMuted, 400, FONT.mono, 20, 14, 0.2);
-    return canvas.toDataURL("image/png");
+    return renderReadout(s.revoked
+      ? { band: "down", state: "Unlinked", main: "Relay", detail: "Connect again" }
+      : { band: "down", state: "No link", main: "Relay", detail: "Check Relay" });
   }
 
   const live = s.status === "live";
-  const moving = s.status === "starting" || s.status === "stopping";
-
-  if (s.mode === "viewers") {
-    // StatTile: one big figure, a micro label; the figure takes cyan while live.
-    if (live) statusLine(ctx, 46, s.testMode ? "Test" : "Live", s.testMode ? CTD.cyan : CTD.magenta);
-    else statusLine(ctx, 46, s.status || "offline", CTD.inkMuted, CTD.inkMuted);
-    centerText(ctx, formatCount(s.viewers), 128, live ? CTD.cyan : CTD.ink, 700, FONT.display, 104, 40, 0);
-    centerText(ctx, "WATCHING", 196, CTD.inkMuted, 400, FONT.mono, 20, 14, 0.2);
-  } else if (live) {
-    // Test mode streams privately on every platform: not on air, so not magenta.
-    livePill(ctx, 52, s.testMode ? "Test" : "Live", s.testMode ? CTD.cyan : CTD.magenta);
-    centerText(ctx, s.run || "00:00", 124, CTD.ink, 700, FONT.mono, 50, 28, 0);
-    if (!s.downCount) {
-      centerText(ctx, `${formatCount(s.viewers)} WATCHING`, 194, CTD.inkMuted, 400, FONT.mono, 20, 14, 0.16);
-    }
-  } else if (moving) {
-    centerText(ctx, "RELAY", 70, CTD.inkMuted, 700, FONT.heading, 34, 20, 0.04);
-    centerText(ctx, s.status.toUpperCase(), 132, CTD.magenta, 700, FONT.display, 48, 24, 0);
-  } else {
-    centerText(ctx, "RELAY", 70, CTD.inkMuted, 700, FONT.heading, 34, 20, 0.04);
-    centerText(ctx, "OFFLINE", 132, CTD.ink, 700, FONT.display, 52, 26, 0);
-    statusLine(ctx, 196, "Idle", CTD.inkMuted, CTD.inkMuted);
+  const alert = s.downCount ? `${s.downCount} down` : null;
+  if (!live) {
+    const moving = s.status === "starting" || s.status === "stopping";
+    return renderReadout({ band: moving ? "moving" : "idle", state: sentence(s.status || "offline"), main: "Relay", alert });
   }
 
-  if (s.downCount) downBand(ctx, `${s.downCount} DOWN`);
-  return canvas.toDataURL("image/png");
+  const band = s.testMode ? "test" : "live";
+  const state = s.testMode ? "Test" : "Live";
+  const viewers = formatCount(s.viewers);
+  return renderReadout(s.mode === "viewers"
+    ? { band, state, main: viewers, figure: true, color: CTD.cyan, detail: "watching", alert }
+    : { band, state, main: s.run || "00:00", figure: true, detail: `${viewers} watching`, alert });
 }
 
 /**
@@ -420,37 +336,24 @@ function renderRelayStatus(s) {
  * @param {object} d  { reachable, name, phase, live, down, viewers, bitrateKbps, missing }
  */
 function renderRelayDestination(d) {
-  const { canvas, ctx } = newCanvas();
-  stageGrid(ctx);
-
-  const name = (d.name || "Destination").toUpperCase();
-  centerText(ctx, name, 52, d.live ? CTD.ink : CTD.inkBody, 700, FONT.heading, 36, 18, 0.02);
-
-  if (!d.reachable) {
-    centerText(ctx, "NO LINK", 132, CTD.inkMuted, 700, FONT.display, 48, 24, 0);
-    return canvas.toDataURL("image/png");
-  }
-  if (d.missing) {
-    centerText(ctx, "NOT IN", 118, CTD.inkMuted, 700, FONT.display, 40, 20, 0);
-    centerText(ctx, "RELAY", 162, CTD.inkMuted, 700, FONT.display, 40, 20, 0);
-    return canvas.toDataURL("image/png");
-  }
-
+  const main = d.name || "Platform";
+  if (!d.reachable) return renderReadout({ band: "down", state: "No link", main });
+  if (d.missing) return renderReadout({ band: "idle", state: "Not found", main, detail: "Not in Relay" });
   if (d.live) {
-    livePill(ctx, 120, "Live");
     const detail = d.viewers !== null && d.viewers !== undefined
-      ? `${formatCount(d.viewers)} WATCHING`
-      : d.bitrateKbps ? `${(d.bitrateKbps / 1000).toFixed(1)} MBPS` : "";
-    if (detail) centerText(ctx, detail, 194, CTD.inkMuted, 400, FONT.mono, 20, 14, 0.16);
-  } else if (d.down) {
-    // What it's doing about it, in Relay's own phase words (retrying, recovering…).
-    centerText(ctx, (d.phase || "down").replace(/-/g, " ").toUpperCase(), 126, CTD.inkMuted, 400, FONT.mono, 24, 14, 0.16);
-    downBand(ctx, "DOWN");
-  } else if (["preparing", "connecting", "confirming", "ending"].includes(d.phase)) {
-    centerText(ctx, d.phase.toUpperCase(), 130, CTD.magenta, 700, FONT.display, 44, 22, 0);
-  } else {
-    const word = d.phase === "disabled" ? "SKIPPED" : d.phase === "waiting-for-feed" ? "NO FEED" : "IDLE";
-    centerText(ctx, word, 130, CTD.inkMuted, 700, FONT.display, 48, 24, 0);
+      ? `${formatCount(d.viewers)} watching`
+      : d.bitrateKbps ? `${(d.bitrateKbps / 1000).toFixed(1)} Mbps` : null;
+    return renderReadout({ band: "live", state: "Live", main, detail });
   }
-  return canvas.toDataURL("image/png");
+  if (d.down) {
+    // What it's doing about it, in Relay's own phase words (retrying, recovering…).
+    return renderReadout({ band: "down", state: "Down", main, detail: d.phase && d.phase !== "down" ? sentence(d.phase) : null });
+  }
+  if (["preparing", "connecting", "confirming", "ending"].includes(d.phase)) {
+    return renderReadout({ band: "moving", state: sentence(d.phase), main });
+  }
+  return renderReadout({
+    band: "idle", main,
+    state: d.phase === "disabled" ? "Skipped" : d.phase === "waiting-for-feed" ? "No feed" : "Idle"
+  });
 }

@@ -148,13 +148,27 @@ const seenBefore = relay.seen.length;
 await wait(400);
 check('stops polling with a dead token', relay.seen.length === seenBefore);
 
+// The old token's 401 lands after the new token is in: it must not count against it.
+const relinked = new RelayClient();
+relinked.onStateChange = () => {};
+relinked.configure({ api: base, token: 'ctd_pat_gone', profileId: '' });
+relinked._get = async function (path) {
+  const token = this.config.token;
+  if (token !== TOKEN) await wait(150);
+  return RelayClient.prototype._get.call({ config: { ...this.config, token } }, path);
+};
+await wait(50);
+relinked.configure({ api: base, token: TOKEN, profileId: '' });
+await wait(600);
+check('a late answer for the old token is ignored', !relinked.tokenRevoked && relinked.reachable, relinked.lastError);
+
 const offline = new RelayClient();
 offline.onStateChange = () => {};
 offline.configure({ api: 'http://127.0.0.1:9', token: TOKEN, profileId: '' });
 await wait(500);
 check('unreachable Relay reported', !offline.reachable && /couldn't reach/i.test(offline.lastError), offline.lastError);
 
-for (const c of [client, revoked, offline]) c.configure({ api: '', token: '', profileId: '' });
+for (const c of [client, revoked, relinked, offline]) c.configure({ api: '', token: '', profileId: '' });
 server.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

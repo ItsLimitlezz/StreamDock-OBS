@@ -1,173 +1,144 @@
-# CTD OBS Control — Streonor / StreamDock plugin
+<p align="center">
+  <img src="com.juanpena.obscontrol.sdPlugin/images/plugin.png" alt="" width="96">
+</p>
 
-An OBS controller for the Streonor S15 that picks scenes from a **dropdown**, lets you
-**choose the icon** for each key, and **never wipes your artwork**.
+<h1 align="center">CTD OBS Control</h1>
 
-Built to fix three things about the plugin it replaces:
+<p align="center"><b>CTD OBS on your deck. Scenes, audio, stream, record and every platform you're live on, at a glance.</b></p>
 
-| Problem | Fix |
+<p align="center">
+  <a href="https://github.com/ItsLimitlezz/StreamDock-OBS/releases/latest">Download</a>,
+  <a href="#set-up">set up</a>,
+  <a href="#keys">keys</a>,
+  <a href="#info-badges">info badges</a>,
+  <a href="#build">build</a>
+</p>
+
+![CTD OBS Control on a Streonor S15: fifteen keys, with three info badges down the right side](docs/streonor-s15.png)
+
+<sub>A mockup of a Streonor S15. The keys and badges are exactly what the plugin draws.</sub>
+
+A plugin for Streonor and StreamDock decks that runs **CTD OBS**, CineTech Digital's build of OBS Studio. It talks to the obs-websocket server built into CTD OBS, so it works with standard OBS Studio too.
+
+- **Pick, don't type.** Scenes, audio inputs and browser sources come from live dropdowns, read straight from OBS.
+- **A dark key is idle, a solid key is running.** Cyan is on, magenta is on air, red is recording, amber is paused.
+- **It follows OBS both ways.** Change a scene in OBS and the keys change too.
+- **Your icons stay put.** The plugin stores your choice itself, so the deck software can't wipe it.
+- **It sees past OBS.** Link [CTD Relay](https://github.com/ItsLimitlezz/ctd-relay) and the deck shows every platform's state and viewers.
+
+## Install
+
+Download the latest version from [Releases](https://github.com/ItsLimitlezz/StreamDock-OBS/releases/latest):
+
+| System | File |
 | --- | --- |
-| Choosing a scene deleted the key's cover art | The plugin owns the image and stores your choice in its own settings |
-| Scene names had to be typed by hand | Live dropdown, read straight from OBS |
-| No audio mute | An Audio Mute action with a live input dropdown |
+| macOS 10.15 or later | `CTD-OBS-Control-<version>-macOS.pkg` |
+| Windows 10 or later | `CTD-OBS-Control-<version>-Windows.exe` |
+| By hand | `CTD-OBS-Control-<version>.zip` |
 
-## Why the artwork used to disappear
+Then quit and reopen Streonor or StreamDock. That blanks the deck for a moment, so do it off air. Neither installer needs an admin password.
 
-The deck stores a key's picture per state, in the profile, as `States[<current state>].Image`.
-The old plugin declared **two** states (`key_on` / `key_off`) and called `setState()` to flip
-between them — but the deck's icon picker only writes the state you happen to be looking at.
-The moment the plugin flipped to the other state, the software rendered *that* state's built-in
-image and your picture was gone.
+The installers aren't signed yet, so the system asks first. On macOS, open **System Settings, Privacy & Security** and choose **Open Anyway**. On Windows, choose **More info**, then **Run anyway**.
 
-So every action here declares exactly **one** state, `setState()` is never called, and the
-plugin sets the image itself. Your icon choice lives in the action's own settings, where the
-deck software never rewrites it.
+To install by hand, unzip and move the `com.juanpena.obscontrol.sdPlugin` folder into the plugins folder:
 
-## Actions
+- macOS: `~/Library/Application Support/HotSpot/StreamDock/plugins`
+- Windows: `%APPDATA%\HotSpot\StreamDock\plugins`
 
-| Action | Press | Lights up (`-on-` variant) when |
+## Set up
+
+1. In CTD OBS, open **Tools, WebSocket Server Settings**. Turn the server on and note the port and password.
+2. Drag an action from the **CTD** group onto a key.
+3. In the key's settings, open **OBS connection**, enter the password and press **Reconnect**. Every key shares it, so you do this once.
+4. Pick a scene or input, then an icon.
+
+## Keys
+
+| Action | Press | Fills with colour while |
 | --- | --- | --- |
-| **Scene** | Switch to that scene | that scene is live in program |
-| **Audio Mute** | Toggle mute on that input | the input is **unmuted** |
-| **Stream** | Start / stop streaming | streaming |
-| **Record** | Start / stop recording | recording |
-| **Record Pause** | Pause / resume the recording | paused |
-| **Virtual Camera** | Start / stop the virtual camera | running |
-| **Refresh Browser** | Reload a browser source (cache and all) | — no live state |
-| **Relay Status** | Refresh now | CTD Relay's session: LIVE + run time + total viewers, or a viewers-only readout |
-| **Relay Destination** | Open that platform's stream | one platform Relay pushes to: LIVE, DOWN, connecting, idle |
+| **Scene** | Switch to that scene | the scene is on program |
+| **Audio Mute** | Mute or unmute that input | the input is unmuted |
+| **Stream** | Start or stop streaming | streaming, in magenta |
+| **Record** | Start or stop recording | recording, in red (amber if paused) |
+| **Record Pause** | Pause or resume the recording | paused, in amber |
+| **Virtual Camera** | Start or stop the virtual camera | it's running |
+| **Refresh Browser** | Reload a browser source, cache and all | never, it has no live state |
+| **Relay Status** | Refresh now | see [Info badges](#info-badges) |
+| **Relay Destination** | Open that platform's stream | see [Info badges](#info-badges) |
 
-State follows OBS both ways — change a scene in the OBS window and the keys update too.
-When OBS is unreachable every key shows the `ctrl-disconnected` artwork.
+If OBS can't be reached, every OBS key says **Offline** and comes back by itself.
 
-### Elapsed time
+**Clocks.** Stream, Record and Record Pause count up while live, using OBS's own time. A paused recording holds its number. The Stream key can count from OBS starting its output, or from Relay going live, which is what viewers see.
 
-Stream, Record and Record Pause count up while live — `MM:SS`, or `H:MM:SS` past the hour —
-read from OBS once a second, so it matches what OBS itself reports. A paused recording holds its
-number, because OBS stops advancing the duration. Turn it off per key with **Show elapsed time**.
+**Icons.** Every key can use the CTD line icons or your own artwork. The switch is in any key's settings, under **Icon**, and applies to the whole deck.
 
-The Stream key can count from either clock (**Clock starts when**): **OBS goes live**, the moment OBS
-starts its stream output, or **Relay goes live**, CTD Relay's session start, which is what viewers
-see and matches Relay Status. OBS usually starts sending before Relay goes live, so the two differ by
-the time Relay spends waiting for the feed and connecting to platforms.
+![The same keys on a classic 15-key desktop deck](docs/classic-15-key.png)
 
-A key showing text has to be rasterised, so it stops animating while the counter runs. Idle keys
-animate as normal.
+<sub>A mockup of the same keys on a classic Elgato-style 15-key deck. The plugin is made for Streonor and StreamDock and hasn't been tested in Elgato's app.</sub>
 
-## Info Board
+## Info badges
 
-Every action declares the S15's `Information` controller as well as `Keypad`, so any of them can
-sit on the Info Board profile beside Streonor's own clock and weather tiles. Info Board tiles are
-the same square size as keys, so they show exactly what the key would. Relay Status, Relay
-Destination and a Stream key with its timer make the most sense there.
+The S15 has three small screens beside its keys. Relay Status and Relay Destination are drawn for them: a colour band for the state, one thing to read, one line of detail. They work on a normal key too.
 
-## CTD Relay
+- **Relay Status** shows the run time and total viewers, or viewers only. If a platform drops, a red band says how many are down.
+- **Relay Destination** shows one platform: live with its viewers, down and what Relay is doing about it, connecting, or idle.
+- In Relay's test mode the band is cyan and says **Test**, because every platform is private.
 
-[CTD Relay](https://github.com/ItsLimitlezz/ctd-relay) is CTD's self-hosted multistream server. OBS
-sends it one feed; it pushes to Twitch, YouTube, Kick, Instagram and the rest. OBS can't see any of
-that, so the two Relay keys read it from Relay's API (`GET /status`, every 2 s while a Relay key is
-on the deck):
+A Stream or Record action placed there shows its clock in the same layout.
 
-- **Relay Status** — a magenta LIVE pill, the session's run time and total viewers; OFFLINE / IDLE
-  otherwise. In test mode the pill turns cyan and reads TEST (every platform is private). Any
-  destination that drops puts an inverted `N DOWN ×` band across the bottom.
-- **Relay Destination** — one platform, by the name Relay gives it: LIVE with its viewers, DOWN with
-  what Relay is doing about it (retrying, recovering), CONNECTING, IDLE, NO FEED or SKIPPED.
+**Link Relay.** Open a Relay key's settings, enter Relay's address (like `192.168.1.20:30080`) and press **Connect to CTD Relay**. Approve the code it shows in Relay, under **Settings, API**. The token can only read status, and every key shares it. Relay's API can't start or stop a stream, so these keys only show and refresh.
 
-**Linking.** Open any Relay key's settings → **CTD Relay**, enter Relay's address (the LAN one,
-`<NAS-IP>:30080` on TrueNAS, is simplest) and press **Connect to CTD Relay →**. The key shows a code;
-approve it in Relay under Settings → API. The token it gets is read-only (`status:read`) and shared
-by every key. Or paste a token you made in Relay. Pick a profile if you run more than one.
+## Your own artwork
 
-**What Relay can't do from here.** Relay's v1 API never changes the stream — going live and titles
-stay in its web UI — so these keys only read. And OBS is still reached directly, not through Relay's
-OBS socket relay: that socket only takes its token as an `Authorization` header on the WebSocket
-upgrade, which a plugin page (a browser) can't send.
-
-## Branding
-
-Built on the CineTech Digital design system (Night theme): `void` ground with the faint stage grid,
-cyan as the primary, magenta only for on-air, Space Mono for everything you read or act on,
-Chakra Petch for big figures, Space Grotesk for names, uppercase labels, square buttons with hard
-offset shadows. The fonts and the CTD wordmark ship inside the plugin (`fonts/`, `images/`), so the
-inspector and keys render the same offline. The plugin and Relay action icons are the suite's
-Night Stage masters from `CTD Software Suite/Icons`. Your own key artwork is left exactly as drawn.
-
-## Setup
-
-1. In OBS: **Tools → WebSocket Server Settings** → enable the server, note the port and password.
-2. Drop an **OBS Control** action on a key.
-3. Open the key's settings, expand **OBS connection**, enter the password, and hit **Reconnect**.
-   That connection is shared by every OBS Control key — you only enter it once.
-4. Pick a scene (or audio input) from the dropdown, then pick an icon from the grid.
-
-## Icons
-
-The pack is built from the artwork in `scenes/` and `obs-control icons/`. Naming decides pairing:
+Put 192 × 192 GIFs in `scenes/` or `obs-control icons/`. The name pairs them up:
 
 ```
-scene-brb-anim.gif        the idle look
-scene-brb-on-anim.gif     the live look        ("-on-"  for scenes)
-ctrl-record-anim.gif      the idle look
-ctrl-record-live-anim.gif the live look        ("-live-" for controls)
+scene-brb-anim.gif          idle
+scene-brb-on-anim.gif       live, for scenes
+ctrl-record-anim.gif        idle
+ctrl-record-live-anim.gif   live, for controls
 ```
 
-After adding or changing artwork:
+Then rebuild the pack, which needs ffmpeg:
 
 ```bash
 python3 build-icons.py
 ```
 
-That rescales everything to 126×126 (the S15's native key size), writes a static PNG next to
-each GIF, and regenerates the two generated scripts in `com.juanpena.obscontrol.sdPlugin/icons/`.
-Both the plugin page and the inspector run from `file://`, where `fetch()` and `XMLHttpRequest`
-are blocked — hence the generated `.js` files rather than JSON.
+Choose **Your artwork** under **Icon** to use it. If keys come up blank, turn off **Animated icons** there: some deck versions don't take GIFs. An icon with no CTD version always shows its artwork.
 
-Anything with no artwork yet (mic, desktop audio) falls back to a glyph the plugin draws in the
-same style. Those are listed under **Built in** in the icon picker.
+## Build
 
-### If keys come up blank
+There is nothing to compile. `./install.sh` copies the working folder into Streonor on a Mac and restarts it.
 
-`setImage` may not accept animated GIFs on every Streonor build. Untick **Animated icons** under
-**OBS connection** — keys then use the static first frame, which always works.
-
-## Install
-
-```bash
-./install.sh
-```
-
-Copies the plugin into `~/Library/Application Support/HotSpot/StreamDock/plugins/` and restarts
-Streonor. Restarting briefly blanks the decks.
-
-## Tests
+Run the tests with Node 22 or later. They run the real OBS and Relay clients against mock servers:
 
 ```bash
 node test/test-obs.mjs
-```
-
-```bash
 node test/test-relay.mjs
 ```
 
-`test-obs.mjs` runs `plugin/obs.js` unmodified against a mock obs-websocket v5 server: the auth
-handshake, every request the plugin makes, events arriving from OBS, wrong/missing passwords, and
-reconnect after an OBS restart. `test-relay.mjs` runs `plugin/relay.js` against a mock CTD Relay:
-pairing (pending, approved, denied), `/status` parsing, profiles, a revoked token and Relay being
-down.
-
-## Layout
+[GitHub Actions](.github/workflows/build.yml) tests every push, builds both installers and installs each on a clean machine to check it. To publish a release, raise `Version` in `manifest.json` and push to `main`.
 
 ```
 com.juanpena.obscontrol.sdPlugin/
-  manifest.json          nine single-state actions
-  plugin/
-    index.js             tile state, image selection, caching
-    obs.js               obs-websocket v5 client, one shared connection
-    relay.js             CTD Relay client: status, profiles, pairing
-    draw.js              canvas glyphs and Relay readouts, in CTD tokens
-    sha256.js            auth hashing (crypto.subtle, with a plain fallback)
-  pi/                    property inspector — dropdowns, icon picker, Relay linking
-  fonts/                 Chakra Petch, Space Grotesk, Space Mono (CTD type)
-  icons/                 generated by build-icons.py
+  manifest.json      nine single-state actions, and the version
+  plugin/            index.js (keys), obs.js, relay.js, draw.js, glyphs.js
+  pi/                the settings panel
+  icons/             made by build-icons.py
+packaging/           macOS and Windows installers
+tools/               build-images.mjs, which draws the action icons and the pictures above
 ```
+
+To redraw the action icons and the pictures above, with Chrome installed:
+
+```bash
+node tools/build-images.mjs
+node tools/build-images.mjs --decks
+```
+
+**Why one state per action.** Deck software stores a key's picture per state, and its icon picker only writes the state you're looking at. Plugins that flip between two states lose your picture on the first flip. Every action here has one state, and the plugin draws the image itself.
+
+## Credits
+
+Set in [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) (SIL Open Font License). Icons from [Lucide](https://lucide.dev) (ISC). Streonor, StreamDock, Elgato and OBS belong to their owners, and this project isn't affiliated with them.

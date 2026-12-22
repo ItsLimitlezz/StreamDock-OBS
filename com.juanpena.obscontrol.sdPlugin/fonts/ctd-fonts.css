@@ -1,8 +1,4 @@
-/* CineTech Digital type, bundled so keys and the inspector render offline.
-   display = Chakra Petch · heading = Space Grotesk · mono = Space Mono */
+/* CineTech Digital type: Hanken Grotesk for everything, bundled so keys and the
+   inspector render the same offline. SIL Open Font License, see OFL.txt. */
 
-@font-face { font-family: "Chakra Petch"; src: url("ChakraPetch-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; }
-@font-face { font-family: "Chakra Petch"; src: url("ChakraPetch-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; }
-@font-face { font-family: "Space Grotesk"; src: url("SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; }
-@font-face { font-family: "Space Mono"; src: url("SpaceMono-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "Space Mono"; src: url("SpaceMono-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Hanken Grotesk"; src: url("HankenGrotesk-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; }

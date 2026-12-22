@@ -122,6 +122,21 @@ check('new input list read', obs.inputs.includes('Game Audio') && !obs.inputs.in
   obs.inputs.join(','));
 check('current scene follows the swap', obs.currentScene === 'Just Chatting', String(obs.currentScene));
 
+// ---------- renamed in OBS ----------
+console.log('\nscene and input renamed');
+const beforeRename = stateChanges;
+obs.onStateChange = () => stateChanges++;
+state.scenes = ['Ending', 'BRB', 'Talking', 'Gaming'];
+state.currentScene = 'Talking';
+srv.broadcast({ op: 5, d: { eventType: 'SceneNameChanged', eventData: { oldSceneName: 'Just Chatting', sceneName: 'Talking' } } });
+await wait(300);
+check('a renamed scene redraws the keys', stateChanges > beforeRename && obs.currentScene === 'Talking');
+const beforeInput = stateChanges;
+state.inputs = { 'Host mic': false, 'Game Audio': false };
+srv.broadcast({ op: 5, d: { eventType: 'InputNameChanged', eventData: { oldInputName: 'Mic', inputName: 'Host mic' } } });
+await wait(300);
+check('a renamed input redraws the keys', stateChanges > beforeInput && obs.muted['Host mic'] === false);
+
 // ---------- 5. wrong password ----------
 console.log('\nwrong password');
 const bad = new globalThis.ObsClient();

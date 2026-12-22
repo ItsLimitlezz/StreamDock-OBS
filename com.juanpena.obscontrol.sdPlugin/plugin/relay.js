@@ -70,9 +70,9 @@ class RelayClient {
       next.token !== this.config.token ||
       next.profileId !== this.config.profileId;
     const otherServer = next.api !== this.config.api || next.token !== this.config.token;
-    this.config = next;
     if (otherServer) this.profiles = [];
     if (changed) {
+      this.config = next;
       this.tokenRevoked = false;
       this.session = null;
       this.destinations = [];
@@ -102,19 +102,25 @@ class RelayClient {
   async _poll() {
     if (this._busy) return;
     this._busy = true;
+    const config = this.config;
     try {
       await this._refreshStatus();
       if (!this.profiles.length) await this._refreshProfiles();
     } finally {
       this._busy = false;
-      this._schedule(this._wanted ? RELAY_POLL_MS : RELAY_IDLE_POLL_MS);
+      // Settings changed while we were asking: ask the new Relay right away.
+      if (config !== this.config) this._schedule(0);
+      else this._schedule(this._wanted ? RELAY_POLL_MS : RELAY_IDLE_POLL_MS);
     }
   }
 
   async _refreshStatus() {
+    // An answer for settings we've since left says nothing about the new ones.
+    const config = this.config;
     const query = this.config.profileId ? `?profile=${encodeURIComponent(this.config.profileId)}` : "";
     try {
       const data = await this._get(`/status${query}`);
+      if (config !== this.config) return;
       const before = this._fingerprint();
       this.session = readSession(data.session);
       this.destinations = (data.destinations || [])
@@ -125,13 +131,15 @@ class RelayClient {
       this.statusAt = Date.now();
       if (this._fingerprint() !== before) this.onStateChange();
     } catch (e) {
-      this._fail(e);
+      if (config === this.config) this._fail(e);
     }
   }
 
   async _refreshProfiles() {
+    const config = this.config;
     try {
       const data = await this._get("/profiles");
+      if (config !== this.config) return;
       this.profiles = (data.items || [])
         .filter((p) => p && p.id)
         .map((p) => ({ id: p.id, name: p.name || p.id }));
